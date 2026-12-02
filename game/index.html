@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Morph — a word ladder arcade</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #14213d; color: #f4f1e8; font-family: Verdana, Geneva, sans-serif; }
+  body { min-height: 100vh; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 6px 18px 10px; }
+  header { text-align: center; margin-bottom: 5px; }
+  header h1 { font-size: 32px; letter-spacing: 6px; color: #fca311; }
+  header h1 span { color: #f4f1e8; }
+  header p { font-size: 14px; color: #c9c4b4; margin-top: 2px; }
+  main { display: flex; gap: 16px; align-items: flex-start; }
+  .board { flex: 1 1 auto; min-width: 0; }
+  .stats { display: flex; gap: 10px; margin-bottom: 6px; }
+  .stat { flex: 1; background: #1e325e; border: 1px solid #35507e; border-radius: 8px; padding: 4px 10px; text-align: center; }
+  .stat .label { font-size: 10px; letter-spacing: 2px; color: #9fb0cc; text-transform: uppercase; }
+  .stat .value { font-size: 20px; font-weight: bold; color: #fff; }
+  .stat .sub { font-size: 11px; color: #fca311; }
+  .timer { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .timer-bar { flex: 1; height: 16px; background: #0c1526; border: 1px solid #35507e; border-radius: 8px; overflow: hidden; }
+  .timer-fill { height: 100%; width: 100%; background: #4caf7d; }
+  .timer-fill.danger { background: #e4572e; }
+  .timer-text { font-size: 18px; font-weight: bold; width: 48px; text-align: right; }
+  .word-row { display: flex; align-items: center; gap: 14px; margin: 4px 0; }
+  .word-label { width: 92px; font-size: 12px; letter-spacing: 2px; color: #9fb0cc; text-transform: uppercase; }
+  .tiles { display: flex; gap: 8px; }
+  .tile { position: relative; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: bold; background: #f4f1e8; color: #14213d; border-radius: 10px;
+    border-bottom: 5px solid #b9b2a0; cursor: pointer; user-select: none; }
+  .target-tiles .tile { background: #2a4a7f; color: #fca311; border-bottom-color: #16294d; cursor: default; width: 48px; height: 48px; font-size: 28px; }
+  .tile.selected { outline: 4px solid #fca311; outline-offset: 2px; }
+  .tile.changed { background: #ffe08a; }
+  .tile.frozen { background: #8fa3c4; color: #33415e; cursor: not-allowed; }
+  .lock-tag { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 8px; letter-spacing: 1px; color: #33415e; }
+  .distance { font-size: 16px; font-weight: bold; color: #fca311; }
+  .draft { display: flex; align-items: baseline; gap: 12px; margin: 4px 0 0; }
+  .draft .word-label { width: 92px; }
+  .draft-word { font-size: 24px; font-weight: bold; letter-spacing: 10px; color: #fff; }
+  .draft-word.wild { color: #ff8fab; }
+  .draft-hint { font-size: 12px; color: #9fb0cc; }
+  .message { min-height: 20px; font-size: 14px; color: #ffe08a; margin: 2px 0; }
+  .message.gain { color: #7ed491; }
+  .hint-line { min-height: 18px; font-size: 13px; color: #7ed491; }
+  .chain-label { font-size: 11px; letter-spacing: 2px; color: #9fb0cc; text-transform: uppercase; margin-top: 6px; }
+  .chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px; margin: 2px 0 6px; }
+  .chain-word { background: #1e325e; border: 1px solid #35507e; border-radius: 6px; padding: 3px 8px; font-size: 14px; font-weight: bold; letter-spacing: 2px; }
+  .chain-word.current { background: #fca311; color: #14213d; border-color: #fca311; }
+  .chain-arrow { color: #9fb0cc; font-size: 14px; }
+  .actions { display: flex; gap: 10px; margin-bottom: 8px; }
+  button.action { flex: 1; padding: 8px 6px; font-size: 15px; font-weight: bold; border: none; border-radius: 8px;
+    background: #fca311; color: #14213d; cursor: pointer; }
+  button.action:hover:not(:disabled) { background: #ffb63d; }
+  button.action:disabled { background: #3a4a68; color: #7c8aa5; cursor: not-allowed; }
+  button.action.secondary { background: #2a4a7f; color: #f4f1e8; }
+  button.action.secondary:hover:not(:disabled) { background: #355ea6; }
+  #keyboard { display: flex; flex-direction: column; gap: 5px; }
+  #keyboard .kb-row { display: flex; gap: 6px; justify-content: center; }
+  #keyboard button { width: 52px; height: 36px; font-size: 17px; font-weight: bold; border: none; border-radius: 6px;
+    background: #e5e0d2; color: #14213d; cursor: pointer; }
+  #keyboard button:hover:not(:disabled) { background: #fff; }
+  #keyboard button:disabled { background: #3a4a68; color: #7c8aa5; cursor: not-allowed; }
+  .banner { background: #fca311; color: #14213d; border-radius: 10px; padding: 10px 16px; margin-bottom: 8px; text-align: center; }
+  .banner h2 { font-size: 22px; }
+  .banner p { font-size: 14px; margin-top: 4px; }
+  .banner button { margin-top: 8px; }
+  .title-card { background: #1e325e; border: 2px solid #fca311; border-radius: 10px; padding: 10px 16px; margin-bottom: 8px; text-align: center; }
+  .title-card h2 { font-size: 22px; color: #fca311; }
+  .title-card p { font-size: 14px; margin: 4px 0 8px; color: #e8e4d8; }
+  aside.howto { flex: 0 0 330px; background: #1e325e; border: 1px solid #35507e; border-radius: 10px; padding: 10px 14px; }
+  aside.howto h2 { font-size: 17px; letter-spacing: 2px; color: #fca311; text-transform: uppercase; margin-bottom: 6px; }
+  aside.howto h3 { font-size: 13px; color: #ffe08a; margin: 8px 0 3px; text-transform: uppercase; letter-spacing: 1px; }
+  aside.howto p, aside.howto li { font-size: 13px; line-height: 1.45; color: #e8e4d8; }
+  aside.howto ul { padding-left: 18px; }
+  aside.howto li { margin-bottom: 2px; }
+  aside.howto kbd { background: #0c1526; border: 1px solid #35507e; border-radius: 4px; padding: 0 5px; font-size: 12px; }
+  footer { text-align: center; font-size: 11px; color: #7c8aa5; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>WORD <span>MORPH</span></h1>
+    <p>One letter at a time. Morph your word into the target before the clock runs out.</p>
+  </header>
+  <main>
+    <section class="board">
+      <div class="stats">
+        <div class="stat"><div class="label">Round</div><div class="value" id="stat-round">Round 1</div></div>
+        <div class="stat"><div class="label">Score</div><div class="value" id="stat-score">0</div></div>
+        <div class="stat"><div class="label">Combo</div><div class="value" id="stat-combo">no combo</div><div class="sub" id="stat-best">best x0</div></div>
+      </div>
+      <div class="timer">
+        <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+        <div class="timer-text" id="timer-text">75s</div>
+      </div>
+
+      <div id="title-card" class="title-card">
+        <h2>Ready to morph?</h2>
+        <p>Change ONE letter per move to make a real word. Reach the target in 75 seconds.</p>
+        <button class="action" id="btn-start">Start playing</button>
+      </div>
+
+      <div id="banner" class="banner" style="display:none">
+        <h2 id="banner-title"></h2>
+        <p id="banner-sub"></p>
+        <button class="action secondary" id="btn-next" style="display:none">Next round</button>
+        <button class="action secondary" id="btn-again" style="display:none">Play again</button>
+      </div>
+
+      <div class="word-row">
+        <div class="word-label">Target</div>
+        <div class="tiles target-tiles" id="target-tiles"></div>
+        <div class="distance" id="target-distance"></div>
+      </div>
+      <div class="word-row">
+        <div class="word-label">Your word</div>
+        <div class="tiles" id="current-tiles"></div>
+      </div>
+      <div class="draft">
+        <div class="word-label">Next word</div>
+        <div class="draft-word" id="draft-word">????</div>
+        <div class="draft-hint" id="draft-hint"></div>
+      </div>
+      <div class="message" id="message"></div>
+      <div class="hint-line" id="hint-line"></div>
+      <div class="chain-label">Morph chain</div>
+      <div class="chain" id="chain"></div>
+      <div class="actions">
+        <button class="action secondary" id="btn-hint">Hint (3 left, -15)</button>
+        <button class="action secondary" id="btn-wild">Wild tile (1x)</button>
+      </div>
+      <div id="keyboard">
+        <div class="kb-row">
+          <button data-letter="q">Q</button><button data-letter="w">W</button><button data-letter="e">E</button><button data-letter="r">R</button><button data-letter="t">T</button><button data-letter="y">Y</button><button data-letter="u">U</button><button data-letter="i">I</button><button data-letter="o">O</button><button data-letter="p">P</button>
+        </div>
+        <div class="kb-row">
+          <button data-letter="a">A</button><button data-letter="s">S</button><button data-letter="d">D</button><button data-letter="f">F</button><button data-letter="g">G</button><button data-letter="h">H</button><button data-letter="j">J</button><button data-letter="k">K</button><button data-letter="l">L</button>
+        </div>
+        <div class="kb-row">
+          <button data-letter="z">Z</button><button data-letter="x">X</button><button data-letter="c">C</button><button data-letter="v">V</button><button data-letter="b">B</button><button data-letter="n">N</button><button data-letter="m">M</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="howto">
+      <h2>How to play</h2>
+      <h3>Goal</h3>
+      <p>Morph your word into the <b>target word</b> before the 75-second timer ends. Each round the ladder gets longer.</p>
+      <h3>Rules</h3>
+      <ul>
+        <li>Change <b>exactly one letter</b> per move.</li>
+        <li>Every step must be a <b>real word</b> from the built-in list of 1,000+ four-letter words.</li>
+        <li>One letter is <b>LOCKED</b> each round — it cannot change.</li>
+        <li>Reach the target to bank a <b>+50 bonus</b> plus time bonus, then play a harder round.</li>
+      </ul>
+      <h3>Twists</h3>
+      <ul>
+        <li><b>Combo:</b> each valid morph in a row pays more (+8, +10, +12, ...).</li>
+        <li><b>Rare letters:</b> morphing in J, Q, X or Z pays +5 extra.</li>
+        <li><b>Wild tile (1x per round):</b> one morph may be ANY four letters — no word needed.</li>
+        <li><b>Hint (3x per round, -15):</b> reveals the next step on the shortest ladder.</li>
+      </ul>
+      <h3>Controls</h3>
+      <ul>
+        <li>Click a letter tile or press <kbd>1</kbd>–<kbd>4</kbd> to pick a position.</li>
+        <li>Type a letter (or tap the keyboard below).</li>
+        <li><kbd>Enter</kbd> morphs &nbsp;·&nbsp; <kbd>Backspace</kbd> resets the draft.</li>
+      </ul>
+    </aside>
+  </main>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
