@@ -49,7 +49,9 @@ export function render(state, draft) {
   $('stat-round').textContent = `Round ${Math.max(state.round, 1)}`;
   $('stat-score').textContent = String(state.score);
   $('stat-combo').textContent = state.combo > 1 ? `x${state.combo} combo` : 'no combo';
-  $('stat-best').textContent = `best x${state.bestCombo}`;
+  // Show what the NEXT morph pays, so the rising combo is obvious on screen:
+  // a morph pays 8 + 2 * (new combo), so the next one pays 10 + 2 * combo.
+  $('stat-best').textContent = `best x${state.bestCombo} · next +${10 + 2 * state.combo}`;
 
   // Timer bar + seconds.
   const pct = Math.max(0, Math.min(100, (state.timeLeft / state.roundTime) * 100));
